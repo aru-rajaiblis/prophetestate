@@ -14,14 +14,10 @@ export default function App() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-6">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-slate-500">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+          <p className="text-xs text-slate-500 text-center">
             © {new Date().getFullYear()} ProphetEstate Inc. All rights reserved.
           </p>
-          <div className="flex gap-4">
-            <span className="text-xs text-slate-400">UNHAS Informatics Lab</span>
-            <span className="text-xs text-slate-400">Pair-Programmed with Antigravity</span>
-          </div>
         </div>
       </footer>
     </div>

@@ -89,41 +89,14 @@ export async function predictPrice(payload) {
       }),
     });
 
-    if (response.ok) {
-      const data = await response.json();
-      return data;
+    if (!response.ok) {
+      throw new Error(`Server returned error status: ${response.status}`);
     }
-  } catch (error) {
-    console.warn("Backend API offline, falling back to local simulation:", error);
-  }
 
-  // Fallback to local simulation if server is offline or fails
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      const { sqft_living, bedrooms, bathrooms, view, waterfront } = payload;
-      
-      const basePrice = Number(sqft_living) * 265;
-      const bedValue = Number(bedrooms) * 18000;
-      const bathValue = Number(bathrooms) * 22000;
-      const viewMultiplier = 1 + (Number(view) * 0.08); // up to +32%
-      const waterfrontPremium = Number(waterfront) === 1 ? 180000 : 0;
-      
-      let estimated = (basePrice + bedValue + bathValue + waterfrontPremium) * viewMultiplier;
-      
-      const variance = (Math.random() * 0.06) - 0.03;
-      estimated = estimated * (1 + variance);
-      
-      estimated = Math.round(estimated / 100) * 100;
-      
-      resolve({
-        estimated_price: estimated,
-        sqft_living: Number(sqft_living),
-        bedrooms: Number(bedrooms),
-        bathrooms: Number(bathrooms),
-        view: Number(view),
-        waterfront: Number(waterfront),
-        is_mock: true
-      });
-    }, 1200);
-  });
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error("Backend connection failed:", error);
+    throw new Error("Backend server is offline or unreachable. Please start the FastAPI backend service.");
+  }
 }
