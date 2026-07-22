@@ -3,13 +3,22 @@ import { Sparkles, ShieldCheck, Ruler, Bed, Bath, Compass, Waves } from 'lucide-
 export default function PredictionResult({ result, onReset }) {
   if (!result) return null;
 
+  // Safely extract properties whether top-level or inside input_processed / payload
+  const sqft_living = result.sqft_living ?? result.input_processed?.sqft_living ?? result.payload?.sqft_living ?? '---';
+  const bedrooms = result.bedrooms ?? result.input_processed?.bedrooms ?? result.payload?.bedrooms ?? '---';
+  const bathrooms = result.bathrooms ?? result.input_processed?.bathrooms ?? result.payload?.bathrooms ?? '---';
+  const view = Number(result.view ?? result.input_processed?.view ?? result.payload?.view ?? 0);
+  const waterfront = Number(result.waterfront ?? result.input_processed?.waterfront ?? result.payload?.waterfront ?? 0);
+  const estimatedPrice = result.estimated_price ?? result.predicted_price ?? 0;
+
   const formattedPrice = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,
-  }).format(result.estimated_price);
+  }).format(estimatedPrice);
 
   const viewLabels = ['Poor', 'Fair', 'Average', 'Good', 'Excellent'];
+  const viewText = viewLabels[view] || 'Standard';
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-white border border-indigo-100 shadow-xl shadow-indigo-100/30 p-6 sm:p-8 animate-fade-in transition-all">
@@ -43,35 +52,35 @@ export default function PredictionResult({ result, onReset }) {
             <Ruler className="h-4.5 w-4.5 text-indigo-500 shrink-0" />
             <div>
               <p className="text-[10px] text-slate-400 leading-none">Living Area</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">{result.sqft_living} sqft</p>
+              <p className="text-xs font-bold text-slate-800 mt-0.5">{sqft_living} sqft</p>
             </div>
           </div>
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
             <Bed className="h-4.5 w-4.5 text-indigo-500 shrink-0" />
             <div>
               <p className="text-[10px] text-slate-400 leading-none">Bedrooms</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">{result.bedrooms}</p>
+              <p className="text-xs font-bold text-slate-800 mt-0.5">{bedrooms}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
             <Bath className="h-4.5 w-4.5 text-indigo-500 shrink-0" />
             <div>
               <p className="text-[10px] text-slate-400 leading-none">Bathrooms</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">{result.bathrooms}</p>
+              <p className="text-xs font-bold text-slate-800 mt-0.5">{bathrooms}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
             <Compass className="h-4.5 w-4.5 text-indigo-500 shrink-0" />
             <div>
               <p className="text-[10px] text-slate-400 leading-none">View Quality</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">{viewLabels[result.view]}</p>
+              <p className="text-xs font-bold text-slate-800 mt-0.5">{viewText}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 p-2.5 rounded-xl col-span-2 sm:col-span-1 bg-slate-50 border border-slate-100">
             <Waves className="h-4.5 w-4.5 text-indigo-500 shrink-0" />
             <div>
               <p className="text-[10px] text-slate-400 leading-none">Waterfront</p>
-              <p className="text-xs font-bold text-slate-800 mt-0.5">{result.waterfront === 1 ? 'Yes' : 'No'}</p>
+              <p className="text-xs font-bold text-slate-800 mt-0.5">{waterfront === 1 ? 'Yes' : 'No'}</p>
             </div>
           </div>
         </div>

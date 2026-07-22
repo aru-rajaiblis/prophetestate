@@ -4,10 +4,11 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from worker import celery_predict_task, celery_app
+from celery.result import AsyncResult
 
-app = FastAPI()
+app = FastAPI(title="ProphetEstate ML API", version="1.0.0")
 
-# Tambahkan CORS Middleware agar frontend React tidak diblokir browser
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -39,41 +40,41 @@ class fiturRumah(BaseModel):
     waterfront: int
 
 @app.post("/api/predict")
-def prediksi(data: fiturRumah):
-    if model_loaded:
-        try:
-            input_data = [[
-                data.sqft_living,
-                data.bedrooms,
-                data.bathrooms,
-                data.view,
-                data.waterfront,
-            ]]
-            log_prediksi = model.predict(input_data)
-            # Karena model dilatih dengan log(price), kita kembalikan dengan expm1
-            harga_asli = np.expm1(log_prediksi[0])
-            estimated = float(harga_asli)
-        except Exception as e:
-            print(f"Inference error: {e}. Falling back to formula.")
-            estimated = run_fallback_formula(data)
-    else:
-        estimated = run_fallback_formula(data)
+@app.post("/api/v1/predict/async")
+async def prediksi(data: fiturRumah):
+    task = celery_predict_task.delay(data.model_dump())
 
     return {
-        "estimated_price": round(estimated, -2), # Bulatkan ke ratusan terdekat
-        "sqft_living": data.sqft_living,
-        "bedrooms": data.bedrooms,
-        "bathrooms": data.bathrooms,
-        "view": data.view,
-        "waterfront": data.waterfront
+        "message": "Task Berhasil Masuk Ke Antrean",
+        "task_id": task.id,
+        "status": "QUEUED",
+        "status_check_url": f"/status/{task.id}"
     }
 
-def run_fallback_formula(data):
-    base_price = data.sqft_living * 265
-    bed_value = data.bedrooms * 18000
-    bath_value = data.bathrooms * 22000
-    view_multiplier = 1 + (data.view * 0.08)
-    waterfront_premium = 180000 if data.waterfront == 1 else 0
+@app.get("/status/{task_id}")
+@app.get("/api/v1/tasks/{task_id}")
+async def get_status(task_id: str):
+    """
+    Endpoint untuk mengecek status dan mengambil hasil prediksi berdasarkan task_id.
+    """
+    task_result = AsyncResult(task_id, app=celery_app)
     
-    estimated = (base_price + bed_value + bath_value + waterfront_premium) * view_multiplier
-    return float(estimated)
+    response = {
+        "task_id": task_id,
+        "status": task_result.status,  # PENDING, STARTED, SUCCESS, FAILURE
+    }
+
+    if task_result.status == "PENDING":
+        response["progress"] = 15
+        response["result"] = None
+    elif task_result.status == "STARTED":
+        response["progress"] = 50
+        response["result"] = None
+    elif task_result.status == "SUCCESS":
+        response["progress"] = 100
+        response["result"] = task_result.result
+    elif task_result.status == "FAILURE":
+        response["progress"] = 0
+        response["error"] = str(task_result.result)
+
+    return response

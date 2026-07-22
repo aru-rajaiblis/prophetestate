@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Sparkles, Loader2, Info, Check, Plus, Minus, Ruler, Waves } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Sparkles, Loader2, Info, Check, Plus, Minus, Ruler, Waves, Layers } from 'lucide-react';
 import ViewRating from '../components/ViewRating';
 import PredictionResult from '../components/PredictionResult';
-import { predictPrice } from '../api/mockApi';
+import TaskTrackerCard from '../components/TaskTrackerCard';
+import { createAsyncTask } from '../api/taskApi';
+import { useTaskPoller } from '../hooks/useTaskPoller';
 
 export default function PricePredictor() {
   const [formData, setFormData] = useState({
@@ -10,12 +13,19 @@ export default function PricePredictor() {
     bedrooms: 3,
     bathrooms: 2.5,
     view: 2,
-    waterfront: 0, // true/false should map to 1/0 in state
+    waterfront: 0,
   });
 
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
   const [error, setError] = useState('');
+
+  // Celery Poller Hook
+  const {
+    activeTask,
+    setActiveTask,
+    taskHistory,
+    startPolling,
+  } = useTaskPoller(1500);
 
   // Handle Steppers
   const adjustBedrooms = (amount) => {
@@ -41,7 +51,6 @@ export default function PricePredictor() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setResult(null);
 
     // Validation
     const sqft = Number(formData.sqft_living);
@@ -57,17 +66,18 @@ export default function PricePredictor() {
     setLoading(true);
 
     try {
-      const res = await predictPrice(formData);
-      setResult(res);
+      // Send task to Celery Queue directly
+      const newTask = await createAsyncTask(formData);
+      startPolling(newTask);
     } catch (err) {
-      setError('Error compiling property evaluation. Please try again.');
+      setError(err.message || 'Error processing property evaluation. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleReset = () => {
-    setResult(null);
+    setActiveTask(null);
     setFormData({
       sqft_living: '',
       bedrooms: 3,
@@ -77,22 +87,36 @@ export default function PricePredictor() {
     });
   };
 
+  // Determine active display result (completed Task Queue result)
+  const displayResult = activeTask?.status === 'SUCCESS' ? activeTask.result : null;
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
+    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in">
       {/* Page Header */}
-      <div>
-        <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-          <Sparkles className="h-7 w-7 text-indigo-600" />
-          Prophet House Price Predictor
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Estimate the market valuation of your property using our advanced valuation parameters.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
+            <Sparkles className="h-7 w-7 text-indigo-600" />
+            Prophet House Price Predictor
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Estimate market valuation powered by Celery & Redis job queue pipeline.
+          </p>
+        </div>
+
+        <Link
+          to="/history"
+          className="sm:hidden flex items-center justify-center gap-2 py-2 px-3 bg-slate-100 rounded-xl text-xs font-bold text-slate-700 border border-slate-200"
+        >
+          <Layers className="h-4 w-4 text-indigo-600" />
+          Queue History ({taskHistory.length})
+        </Link>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Form Container */}
-        <div className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 transition-all ${result ? 'lg:col-span-6' : 'lg:col-span-7'}`}>
+        <div className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 transition-all ${displayResult ? 'lg:col-span-6' : 'lg:col-span-7'}`}>
+          
           <form onSubmit={handleSubmit} className="space-y-6">
             
             {/* Sqft Input */}
@@ -233,7 +257,7 @@ export default function PricePredictor() {
               {loading ? (
                 <>
                   <Loader2 className="h-4.5 w-4.5 animate-spin" />
-                  Running AI Evaluation Models...
+                  Sending Job to Queue...
                 </>
               ) : (
                 <>
@@ -246,10 +270,21 @@ export default function PricePredictor() {
           </form>
         </div>
 
-        {/* Prediction Results or Side Card */}
-        <div className={`transition-all duration-300 ${result ? 'lg:col-span-6' : 'lg:col-span-5'}`}>
-          {result ? (
-            <PredictionResult result={result} onReset={handleReset} />
+        {/* Active Task Live Progress Banner or Prediction Results */}
+        <div className={`space-y-6 transition-all duration-300 ${displayResult ? 'lg:col-span-6' : 'lg:col-span-5'}`}>
+          {activeTask && activeTask.status !== 'SUCCESS' && (
+            <TaskTrackerCard
+              task={activeTask}
+              onDismiss={() => setActiveTask(null)}
+              onRetry={async (taskToRetry) => {
+                const newTask = await createAsyncTask(taskToRetry.payload);
+                startPolling(newTask);
+              }}
+            />
+          )}
+
+          {displayResult ? (
+            <PredictionResult result={displayResult} onReset={handleReset} />
           ) : (
             <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-xl flex flex-col">
               <div className="absolute top-0 right-0 h-64 w-64 rounded-full bg-gradient-to-bl from-indigo-500/25 to-violet-500/25 blur-3xl pointer-events-none" />
@@ -257,13 +292,13 @@ export default function PricePredictor() {
               <div>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-bold border border-indigo-500/10">
                   <Sparkles className="h-3 w-3 text-indigo-400" />
-                  Prophet Valuation Engine v1.0
+                  Async Celery Worker Architecture
                 </span>
                 <h3 className="text-2xl font-extrabold tracking-tight mt-4 leading-tight">
-                  How does it calculate?
+                  Redis Broker + Celery Worker
                 </h3>
                 <p className="text-slate-350 text-xs mt-3 leading-relaxed">
-                  Our system evaluates properties using square footage, bedrooms, bathrooms, and aesthetic views, adjusting for high-demand waterfront premium bonuses.
+                  Evaluation requests are processed asynchronously through Redis & Celery, ensuring smooth performance even under peak server load.
                 </p>
               </div>
 
@@ -272,19 +307,19 @@ export default function PricePredictor() {
                   <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-400 text-xs">
                     <Check className="h-3 w-3" />
                   </div>
-                  <p className="text-xs text-slate-350"><strong className="text-white">Living Area:</strong> Strongest factor ($265/sqft baseline value)</p>
+                  <p className="text-xs text-slate-350"><strong className="text-white">Redis Message Queue:</strong> High-throughput memory broker buffering requests.</p>
                 </div>
                 <div className="flex gap-2.5 items-start">
                   <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-400 text-xs">
                     <Check className="h-3 w-3" />
                   </div>
-                  <p className="text-xs text-slate-350"><strong className="text-white">Waterfront bonus:</strong> Add up to $180,000 value premium</p>
+                  <p className="text-xs text-slate-350"><strong className="text-white">Celery Workers:</strong> Dedicated background Python workers executing ML inference.</p>
                 </div>
                 <div className="flex gap-2.5 items-start">
                   <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-400 text-xs">
                     <Check className="h-3 w-3" />
                   </div>
-                  <p className="text-xs text-slate-350"><strong className="text-white">Panoramic Views:</strong> Boosts overall valuation up to 32%</p>
+                  <p className="text-xs text-slate-350"><strong className="text-white">Non-Blocking UI:</strong> Smooth user experience without browser page freezing.</p>
                 </div>
               </div>
             </div>

@@ -1,50 +1,64 @@
-# 🔮 ProphetEstate — House Price Predictor & Manager
+# 🔮 ProphetEstate — House Price Predictor & Async Job Queue Pipeline
 
-ProphetEstate adalah aplikasi web modern, bersih, dan minimalis untuk estimasi harga properti real estat yang ditenagai oleh **React 19 (Vite + Tailwind CSS v4)** di sisi frontend, dan **FastAPI + XGBoost** di sisi backend.
+**ProphetEstate** adalah aplikasi web modern dan bersih untuk estimasi harga properti real estat yang ditenagai oleh **React 19 (Vite + Tailwind CSS v4)** di sisi frontend, dan **FastAPI + XGBoost + Redis + Celery** di sisi backend.
+
+Aplikasi ini menggunakan arsitektur **Asynchronous Task Queue** untuk menangani inferensi Machine Learning berbasis antrian asinkron, mencegah server *timeout* dan *blocking requests* pada traffic tinggi.
 
 ---
 
 ## 📂 Struktur Proyek
 
 ```
-D:\beken\
+E:\beken\
+├── PRD.md                       # Dokumentasi Spesifikasi Produk & Protokol Sesi
+├── DESIGN.md                    # Dokumentasi Desain Teknis & Diagram Alur Data
+├── README.md                    # Panduan Utama Setup & Memulai Aplikasi
 ├── backend/
-│   ├── main.py              # Server API FastAPI ( CORS & inferensi XGBoost )
-│   ├── requirements.txt     # Dependensi Python ( numpy, xgboost, fastapi, dll )
-│   ├── README.md            # Dokumentasi detail setup backend
-│   └── model/
-│       └── train.py         # Script training model dengan synthetic data
-├── src/
-│   ├── api/
-│   │   └── mockApi.js       # Client API frontend ( dengan fetch & fallback offline )
-│   ├── components/
-│   │   ├── Navbar.jsx       # Header navigasi minimalis
-│   │   ├── PredictionResult.jsx # Panel animasi hasil estimasi harga
-│   │   └── ViewRating.jsx   # Input visual 4-bintang kualitas view
-│   ├── pages/
-│   │   └── PricePredictor.jsx # Form kalkulator parameter input utama
-│   ├── App.jsx              # Layout shell utama
-│   ├── index.css            # Custom theme token & Google Font (Plus Jakarta Sans)
-│   └── main.jsx             # Entrypoint React
-├── package.json             # Dependensi frontend
-└── README.md                # Panduan utama ini
+│   ├── main.py                  # Server API FastAPI ( CORS, Router & Status Endpoints )
+│   ├── worker.py                # Worker Task Celery ( Inferensi XGBoost & Fallback Formula )
+│   ├── requirements.txt         # Dependensi Backend ( FastAPI, Redis, Celery, XGBoost, dll )
+│   └── house_price_xgb_model.json # File Bobot Model XGBoost
+└── src/
+    ├── api/
+    │   └── taskApi.js           # Client API Celery & Mock Queue Engine Fallback
+    ├── hooks/
+    │   └── useTaskPoller.js     # Custom Hook Polling Task Status Real-Time
+    ├── components/
+    │   ├── Navbar.jsx           # Header Navigasi (React Router Link/NavLink)
+    │   ├── TaskStatusBadge.jsx  # Badge Indikator Status Antrian
+    │   ├── TaskTrackerCard.jsx  # Banner Progress Bar Real-Time
+    │   └── PredictionResult.jsx # Card Visual Hasil Harga & Parameter Model Used
+    └── pages/
+        ├── PricePredictor.jsx   # Form Utama Kalkulator Prediksi (`/`)
+        └── QueueHistory.jsx     # Dashboard Riwayat Antrian Celery (`/history`)
 ```
 
 ---
 
 ## 🚀 Panduan Menjalankan Aplikasi
 
-Ikuti panduan berikut untuk menjalankan frontend dan backend secara lokal.
+Ikuti langkah-langkah berikut untuk menjalankan seluruh stack lokal (Redis, Celery Worker, FastAPI, dan React Frontend).
 
-### 1. Menjalankan Backend (Python + FastAPI)
+### 1. Jalankan Redis Broker (Message Queue)
 
-Buka terminal baru, lalu jalankan perintah berikut:
+Pastikan Redis server aktif di port default `localhost:6379`.
+
+Jika menggunakan Docker:
+```powershell
+docker run -d -p 6379:6379 redis
+```
+
+---
+
+### 2. Menjalankan Backend (Python + FastAPI + Celery)
+
+Buka terminal baru, masuk ke direktori `backend`, dan siapkan virtual environment:
 
 ```powershell
 # 1. Masuk ke direktori backend
-cd D:\beken\backend
+cd E:\beken\backend
 
-# 2. Buat virtual environment ( jika belum ada )
+# 2. Buat virtual environment (jika belum ada)
 python -m venv venv
 
 # 3. Aktifkan virtual environment
@@ -53,44 +67,50 @@ python -m venv venv
 # macOS/Linux:
 source venv/bin/activate
 
-# 4. Install seluruh library yang dibutuhkan
-pip install -r requirements.txt
+# 4. Install seluruh dependensi backend
+python -m pip install -r requirements.txt
+```
 
-# 5. Jalankan server FastAPI
+#### Jalankan Celery Worker (Terminal 1 Backend):
+```powershell
+# Jalankan Celery worker task di background
+celery -A worker.celery_app worker --loglevel=info -P solo
+```
+
+#### Jalankan FastAPI Server (Terminal 2 Backend):
+```powershell
+# Jalankan server API uvicorn
 python -m uvicorn main:app --reload --port 8000
 ```
-API server Anda sekarang aktif di [http://localhost:8000](http://localhost:8000). Anda juga bisa mengakses dokumentasi API interaktif (Swagger UI) di [http://localhost:8000/docs](http://localhost:8000/docs).
+ API server aktif di [http://localhost:8000](http://localhost:8000). Swagger UI dokumentasi API dapat diakses di [http://localhost:8000/docs](http://localhost:8000/docs).
 
 ---
 
-### 2. Menjalankan Frontend (React + Vite)
+### 3. Menjalankan Frontend (React + Vite)
 
-Buka terminal baru lainnya, lalu jalankan perintah berikut:
+Buka terminal baru di root proyek (`E:\beken`), lalu jalankan perintah berikut:
 
-```bash
-# 1. Pastikan berada di root direktori (D:\beken)
-cd D:\beken
+```powershell
+# 1. Pastikan berada di root direktori
+cd E:\beken
 
-# 2. Install library frontend ( jika baru pertama kali clone )
+# 2. Install paket frontend (jika baru clone)
 npm install
 
 # 3. Jalankan server development Vite
 npm run dev
 ```
-Buka browser dan buka [http://localhost:5173](http://localhost:5173).
+ Buka browser dan buka [http://localhost:5173](http://localhost:5173).
 
 ---
 
-## 🛠️ Tips & Troubleshooting
+## 🛠️ Tips & Troubleshooting Windows
 
-### Mengatasi `Import "xgboost" could not be resolved` di VS Code
-Jika library sudah diinstall di `venv` namun masih bergaris merah di VS Code, ubah interpreter Python Anda:
-1. Tekan `Ctrl + Shift + P` -> pilih **`Python: Select Interpreter`**.
-2. Pilih Python interpreter yang berada di dalam folder `venv` proyek Anda (`D:\beken\backend\venv\Scripts\python.exe`).
-3. Reload window VS Code dengan cara buka `Ctrl + Shift + P` -> ketik **`Developer: Reload Window`**.
-
-### Menghindari Bentrokan Path Uvicorn Global di Windows
-Selalu gunakan awalan `python -m` saat menjalankan uvicorn di Windows PowerShell agar interpreter lokal di dalam venv Anda yang dijalankan secara prioritas:
+### Menjalankan Celery Worker di Windows
+Di sistem operasi Windows, gunakan flag `-P solo` atau `-P gevent` saat memanggil Celery agar worker multiprocessing berjalan stabil tanpa bentrokan OS signal:
 ```powershell
-python -m uvicorn main:app --reload --port 8000
+celery -A worker.celery_app worker --loglevel=info -P solo
 ```
+
+### Virtual Environment Drive Path Fix
+Jika memindahkan lokasi folder proyek antar-drive (misal dari `D:\` ke `E:\`), selalu hapus folder `venv` lama dan buat ulang dengan `python -m venv venv` agar path interpreter Python diupdate dengan benar.
