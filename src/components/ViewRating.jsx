@@ -26,15 +26,15 @@ export default function ViewRating({ value, onChange }) {
             className="group relative p-1 rounded-md hover:bg-slate-100 transition-colors cursor-pointer focus:outline-none"
           >
             <Star
-              className={`h-7 w-7 transition-all duration-150 ${
+              className={`h-6 w-6 transition-colors duration-150 ${
                 star <= value
-                  ? 'fill-amber-400 text-amber-400 scale-105'
+                  ? 'fill-amber-400 text-amber-400'
                   : 'text-slate-300 group-hover:text-slate-400'
               }`}
             />
           </button>
         ))}
-        <span className="ml-2.5 text-sm font-semibold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-full">
+        <span className="ml-2.5 text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-full tabular-nums">
           {value}/4 ({ratings[value].label})
         </span>
       </div>
@@ -48,13 +48,13 @@ export default function ViewRating({ value, onChange }) {
               key={index}
               type="button"
               onClick={() => onChange(index)}
-              className={`text-left p-2 rounded-xl border transition-all duration-200 cursor-pointer ${
+              className={`text-left p-2 rounded-xl border transition-colors duration-150 cursor-pointer ${
                 isSelected
-                  ? 'border-indigo-500 bg-indigo-50/50 shadow-sm shadow-indigo-50'
+                  ? 'border-blue-600 bg-blue-50/60'
                   : 'border-slate-200 hover:border-slate-300 bg-white'
               }`}
             >
-              <p className={`text-xs font-bold ${isSelected ? 'text-indigo-700' : 'text-slate-700'}`}>
+              <p className={`text-xs font-bold ${isSelected ? 'text-blue-800' : 'text-slate-700'}`}>
                 {index} - {item.label}
               </p>
               <p className="text-[9px] text-slate-400 leading-tight mt-0.5 hidden sm:block">
